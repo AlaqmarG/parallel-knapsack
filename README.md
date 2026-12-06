@@ -1,131 +1,29 @@
 # Parallel Knapsack
 
-Originally **OptiSack**, a team parallel-computing project by Alaqmar G. and Connor B. The repository name now describes the problem directly; the implementation and project history are preserved.
+A C++11 solver for the 0/1 knapsack problem using best-first branch and bound, in three versions: sequential, OpenMP and OpenMPI. It was a team project for Brock University COSC 3P93 (Parallel Computing), originally called OptiSack.
 
-<p align="center">
-  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-green.svg?style=flat-square" alt="License"></a>
-  <a href="https://en.wikipedia.org/wiki/C%2B%2B11"><img src="https://img.shields.io/badge/C%2B%2B-11-00599C.svg?style=flat-square" alt="C++"></a>
-  <a href="https://www.openmp.org/"><img src="https://img.shields.io/badge/OpenMP-4.5-009539.svg?style=flat-square" alt="OpenMP"></a>
-  <a href="https://www.open-mpi.org/"><img src="https://img.shields.io/badge/OpenMPI-4.1-F7931E.svg?style=flat-square" alt="OpenMPI"></a>
-</p>
+## How it works
 
-<p align="center">
-  <strong>Department of Computer Science, Brock University</strong><br>
-  <strong>COSC 3P93: Parallel Computing</strong><br>
-  <em>High-performance parallel implementations of the 0/1 Knapsack Problem</em>
-</p>
+- The bound is a fractional knapsack relaxation (`src/common/knapsack_utils.cpp`). Nodes are explored best-first with a `std::priority_queue`, and branches are pruned when their bound cannot beat the incumbent.
+- OpenMP (`src/openmp/`): one `omp parallel` region with a priority queue per thread. Thread 0 searches from the root. The other threads start from a greedy prefix of items, so their subtrees overlap. The best value is shared as an atomic and updated under an OpenMP lock.
+- OpenMPI (`src/openmpi/`): the search starts from 4 prefix patterns that are handed out to ranks round-robin, so at most 4 ranks do work. Best value and node counts are combined with MPI collectives (`MPI_Allreduce`, `MPI_MAXLOC`, `MPI_Bcast`).
 
-## 📋 Abstract
+## Running it
 
-This project implements and compares multiple parallel approaches to solving the 0/1 Knapsack Problem using branch-and-bound algorithms. The implementation includes sequential, shared-memory (OpenMP), and distributed-memory (OpenMPI) versions, providing a comprehensive analysis of parallel computing techniques for combinatorial optimization problems.
-
-## ✨ Key Features
-
-- **Multiple Parallel Paradigms**: Sequential baseline, OpenMP shared-memory, and OpenMPI distributed-memory implementations
-- **Comprehensive Benchmarking**: Six diverse datasets with automated performance analysis
-- **Optimal Solutions**: Guaranteed optimal results using efficient branch-and-bound pruning
-- **Performance Analytics**: Detailed statistics and CSV output for comparative analysis
-- **Cross-Platform Support**: Compatible with macOS and Linux systems
-- **Extensive Documentation**: Complete algorithm explanations and usage examples
-
-## 📋 Table of Contents
-
-- [Abstract](#-abstract)
-- [Key Features](#-key-features)
-- [Quick Start](#-quick-start)
-- [Installation](#-installation)
-- [Usage](#-usage)
-- [Performance Analysis](#-performance-analysis)
-- [Algorithm Implementation](#-algorithm-implementation)
-- [Project Structure](#-project-structure)
-- [Methodology](#-methodology)
-- [Results & Discussion](#-results--discussion)
-- [Author](#-author)
-- [References](#-references)
-
-## 🚀 Quick Start
+The scripts need a C++ compiler with OpenMP and Open MPI. They handle macOS (Homebrew `libomp`, `openmpi`) and Linux. I have not rebuilt the project recently, so these commands are untested in their current form.
 
 ```bash
-# Get the code
-git clone https://github.com/AlaqmarG/parallel-knapsack.git
-cd parallel-knapsack
-
-# Try it out with OpenMP (auto-detects your CPU cores)
-./scripts/run.sh benchmark_medium_100items.txt openmp
-
-# Run the full benchmark suite
-./scripts/benchmark.sh openmp openmpi
+./scripts/run.sh 100.txt sequential
+./scripts/run.sh 100.txt openmp 4      # 4 threads
+./scripts/run.sh 100.txt openmpi 2     # 2 processes
+./scripts/benchmark.sh sequential openmp openmpi   # writes results/*.csv
 ```
 
-## 📦 Installation
+Datasets in `data/`: `85.txt`, `100.txt`, `110.txt`, `112.txt`, `121.txt`, `130_subset_sum.txt`, `140_subset_sum.txt` (85 to 140 items).
 
-### What You Need
+## Results
 
-- **C++ Compiler**: GCC 7+ or Clang 5+ (C++11 support)
-- **OpenMP**: `libomp` (on macOS: `brew install libomp`)
-- **OpenMPI**: `openmpi` (on macOS: `brew install openmpi`)
-
-### Build & Run
-
-The build scripts handle all the compilation flags automatically:
-
-```bash
-# Sequential version
-./scripts/run.sh benchmark_fast_85items.txt sequential
-
-# OpenMP version (uses all your cores)
-./scripts/run.sh benchmark_medium_100items.txt openmp
-
-# OpenMPI version (distributed across processes)
-./scripts/run.sh benchmark_very_hard_110items.txt openmpi
-```
-
-## 💡 Usage
-
-### Basic Commands
-
-```bash
-# Run a dataset with specific implementation and core count
-./scripts/run.sh benchmark_medium_100items.txt openmp 8
-
-# Available implementations:
-# - sequential: Single-threaded (good baseline)
-# - openmp: Shared-memory parallelism
-# - openmpi: Distributed-memory parallelism
-```
-
-### Running Benchmarks
-
-Test everything across all datasets:
-
-```bash
-# Just OpenMP
-./scripts/benchmark.sh openmp
-
-# Compare all implementations
-./scripts/benchmark.sh sequential openmp openmpi
-
-# Results go to results/*.csv
-```
-
-### Dataset Options
-
-| Dataset | Items | Difficulty | Use Case |
-|---------|-------|------------|----------|
-| `benchmark_fast_85items.txt` | 85 | Easy | Quick tests |
-| `benchmark_medium_100items.txt` | 100 | Medium | General use |
-| `benchmark_medium_hard_112items.txt` | 112 | Hard | Performance testing |
-| `benchmark_very_hard_110items.txt` | 110 | Very Hard | Stress testing |
-| `benchmark_extreme_121items.txt` | 121 | Extreme | Algorithm limits |
-| `benchmark_ultimate_121items.txt` | 121 | Ultimate | Max challenge |
-
-## 📊 Performance Analysis
-
-### Benchmark Results (Apple M2 MacBook Air - 8-core CPU)
-
-All figures below are recomputed directly from the committed CSVs in `results/`,
-as mean time per run over 10 iterations. For each dataset the best thread count
-(OpenMP) or process count (OpenMPI) is reported.
+Mean time per run over 10 iterations, from `results/sequential_benchmarks.csv`, `results/openmp_benchmarks.csv` and `results/openmpi_benchmarks.csv`. The best thread or process count is shown for each dataset. The hardware and compiler used were not recorded in the CSVs.
 
 | Dataset | Sequential | OpenMP (best) | Speedup | OpenMPI (best) | Speedup |
 |---------|-----------:|--------------:|--------:|---------------:|--------:|
@@ -134,124 +32,31 @@ as mean time per run over 10 iterations. For each dataset the best thread count
 | 110 items | 79.7 ms | 66.3 ms (6 threads) | 1.20x | 149.8 ms (2 procs) | 0.53x |
 | 112 items | 129.1 ms | 102.1 ms (4 threads) | 1.26x | 5029.3 ms (2 procs) | 0.03x |
 | 121 items | 5179.2 ms | 901.7 ms (4 threads) | 5.74x | 1725.7 ms (2 procs) | 3.00x |
-| 130 (subset sum) | 2856.7 ms | 359.6 ms (4 threads) | **7.94x** | 738.8 ms (2 procs) | 3.87x |
+| 130 (subset sum) | 2856.7 ms | 359.6 ms (4 threads) | 7.94x | 738.8 ms (2 procs) | 3.87x |
 | 140 (subset sum) | 1435.2 ms | 1863.5 ms (4 threads) | 0.77x | 679.4 ms (2 procs) | 2.11x |
 
-> **Correction.** Earlier versions of this README reported speedups of 4794x and
-> 7990x. Those numbers were wrong and are not reproducible from the data in this
-> repository. The real best case is **7.94x** with OpenMP on the 130-item subset-sum
-> instance. Nothing about branch-and-bound on a single 8-core laptop can produce a
-> four-figure speedup, and the table above replaces the claim that it did.
+- All three versions report the same optimal value on every dataset. That is agreement between the implementations, not a check against an independent solver, and the code uses `float` values.
+- OpenMPI is slower than sequential on the 85, 100, 110 and 112 item sets, where it explores 1.6x to 31x as many nodes. It is faster on the other three. Two processes was the best count on every dataset, and total nodes explored did not change from 2 to 10 processes.
+- The 7.94x OpenMP result at 4 threads is above the 4x a thread count of 4 would normally allow. It explored about 0.43x the sequential node count, so the gain comes from finding a good solution earlier, not from parallelism alone.
+- The 140 item subset-sum instance is slower with OpenMP (0.77x) and explores about 3.9x the sequential nodes.
+- Causes beyond the node counts were not tested.
 
-### Performance Analysis
+An earlier version of this README claimed speedups of 4794x and 7990x. Those were wrong and are not in the data.
 
-The experimental results demonstrate exceptional performance improvements through parallelization on Apple Silicon:
+## Limits
 
-- **OpenMP**: Speedup grows with the search tree. It is roughly flat (1.2x-2.0x) on the small instances, where the parallel region barely amortizes its own overhead, and reaches 5.7x-7.9x on the two instances that take seconds rather than milliseconds. On 140-item subset sum it is a 0.77x *slowdown*.
-- **OpenMPI**: Slower than the sequential baseline on four of seven datasets (85, 100, 110 and 112 items), badly so on 112 items (0.03x). On those four it explores 1.6x to 31x as many nodes as the sequential solver. It is faster on the other three, where it explores fewer nodes. On every dataset the total node count is the same from 2 to 10 processes.
-- **Optimality**: The strongest result here. All three implementations agree on the optimal value for all seven datasets, so the parallel pruning does not sacrifice correctness.
-- **Honest read**: On one 8-core laptop this is a study of when parallel branch-and-bound stops being worth it, not a demonstration of large speedups.
+- Largest instance is 140 items. Nothing larger was run.
+- No variance or error bars are reported.
+- There is no LICENSE file in the repo.
+- `scripts/plot_benchmarks.py` makes plots from the CSVs; none are included here.
+- Layout: `data/`, `include/`, `src/{common,sequential,openmp,openmpi}/`, `scripts/`, `results/`. Build output goes to `out/` (gitignored).
 
-## 🧠 Algorithm Implementation
+## Credits
 
-### Branch and Bound Algorithm
+Written by Alaqmar Gandhi and Connor Bernard.
 
-The implementation employs a branch-and-bound algorithm with the following key components:
+## References
 
-- **Bounding Strategy**: Utilizes fractional knapsack relaxation to compute tight upper bounds
-- **Pruning Mechanism**: Eliminates suboptimal branches using bound comparisons
-- **Search Strategy**: Implements best-first exploration using priority queues
-- **Optimality Guarantee**: Ensures finding of truly optimal solutions through complete search space coverage
-
-### Parallelization Strategies
-
-#### OpenMP (Shared Memory Parallelism)
-- **Task-based Parallelism**: Utilizes `#pragma omp task` directives for dynamic task creation
-- **Synchronization Strategy**: Implements periodic synchronization every 100 nodes to minimize overhead
-- **Work Distribution**: Assigns different initial decision points to each thread
-- **Thread Safety**: Employs lock-based mechanisms for thread-safe global best solution sharing
-
-#### OpenMPI (Distributed Memory Parallelism)
-- **Process-based Parallelism**: Distributes work across MPI ranks
-- **Global Synchronization**: Uses `MPI_Allreduce` operations for global best solution synchronization
-- **Work Distribution**: Assigns different initial decision points to each MPI rank
-- **Collective Operations**: Implements collective operations for comprehensive statistics aggregation
-
-## 📁 Project Structure
-
-```
-parallel-knapsack/
-├── data/                    # Test datasets
-├── include/                 # Header files
-│   ├── common/             # Shared utilities
-│   ├── sequential/         # Sequential headers
-│   ├── openmp/            # OpenMP headers
-│   └── openmpi/           # OpenMPI headers
-├── src/                    # Source code
-│   ├── common/            # Shared implementations
-│   ├── sequential/        # Sequential solver
-│   ├── openmp/           # OpenMP parallel solver
-│   └── openmpi/          # OpenMPI distributed solver
-├── scripts/               # Build and benchmark scripts
-├── results/               # Performance data (CSV)
-├── out/                   # Compiled binaries
-└── README.md
-```
-
-## 🔬 Methodology
-
-### Experimental Setup
-- **Hardware**: Apple M2 MacBook Air (8-core CPU, 16GB RAM)
-- **Software**: GCC 11.2, OpenMP 4.5, OpenMPI 4.1
-- **Datasets**: Seven benchmark datasets from 85 to 140 items, including two subset-sum instances
-- **Metrics**: Execution time, speedup factors, solution optimality verification
-
-### Implementation Details
-- **Sequential Baseline**: Single-threaded branch-and-bound implementation
-- **OpenMP Version**: Shared-memory parallelization with task-based work distribution
-- **OpenMPI Version**: Distributed-memory parallelization across multiple processes
-- **Build System**: Automated compilation scripts with appropriate optimization flags
-
-## 📈 Results & Discussion
-
-### Performance Comparison
-The experimental results validate the effectiveness of parallel computing approaches for the knapsack problem on Apple Silicon:
-
-**OpenMP**: Best measured speedup is 7.94x at 4 threads on the 130-item subset-sum instance, against a theoretical ceiling of 8x on an 8-core machine. Speedup tracks problem size: instances that finish in ~100 ms show almost none, because thread setup and the shared bound update cost about as much as the work saved.
-
-**OpenMPI**: Slower than the sequential baseline on four of seven datasets, all cases where it explores more nodes. It beats sequential on the 121-item and both subset-sum instances, and beats OpenMP only on the 140-item instance. Total node counts do not change with the process count, and 2 processes gave the best time on every dataset.
-
-**Where the speedup comes from**: Not from more cores alone. It comes from a deeper search tree giving the shared incumbent bound time to prune. That is why the two slowest sequential instances are the only ones with meaningful gains.
-
-**Correctness**: All seven datasets produce identical optimal values across sequential, OpenMP and OpenMPI runs.
-
-### Algorithmic Insights
-- **Optimality Preservation**: All parallel implementations maintain solution optimality through careful synchronization of global bounds
-- **Memory Efficiency**: The branch-and-bound approach enables processing of large datasets (up to 30,000 items) within reasonable memory constraints
-- **Load Balancing**: Effective work distribution strategies prevent processor idle time and maximize parallel efficiency
-
-## 👤 Author
-
-**Alaqmar G. and Connor B.**  
-*Department of Computer Science, Brock University*  
-*COSC 3P93: Parallel Computing*
-
-## 📚 References
-
-1. Martello, S., & Toth, P. (1990). *Knapsack Problems: Algorithms and Computer Implementations*. John Wiley & Sons.
-
-2. OpenMP Architecture Review Board. (2021). *OpenMP 5.2 Specification*. https://www.openmp.org/
-
-3. The Open MPI Project. (2021). *Open MPI: Open Source High Performance Computing*. https://www.open-mpi.org/
-
-4. Horowitz, E., & Sahni, S. (1974). Computing partitions with applications to the knapsack problem. *Journal of the ACM*, 21(2), 277-292.
-
-5. Pisinger, D. (2005). Where are the hard knapsack problems? *Computers & Operations Research*, 32(9), 2271-2284.
-
----
-
-<p align="center">
-  <strong>Academic Project - Department of Computer Science</strong><br>
-  <strong>Brock University - COSC 3P93: Parallel Computing</strong><br>
-  <em>Submitted for course requirements and evaluation</em>
-</p>
+1. Martello, S., & Toth, P. (1990). *Knapsack Problems: Algorithms and Computer Implementations*. Wiley.
+2. Horowitz, E., & Sahni, S. (1974). Computing partitions with applications to the knapsack problem. *Journal of the ACM*, 21(2), 277-292.
+3. Pisinger, D. (2005). Where are the hard knapsack problems? *Computers & Operations Research*, 32(9), 2271-2284.
