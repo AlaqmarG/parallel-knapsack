@@ -36,8 +36,8 @@ Mean time per run over 10 iterations, from `results/sequential_benchmarks.csv`, 
 | 140 (subset sum) | 1435.2 ms | 1863.5 ms (4 threads) | 0.77x | 679.4 ms (2 procs) | 2.11x |
 
 - All three versions report the same optimal value on every dataset. That is agreement between the implementations, not a check against an independent solver, and the code uses `float` values.
-- OpenMPI is slower than sequential on the 85, 100, 110 and 112 item sets, where it explores 1.6x to 31x as many nodes. It is faster on the other three. Two processes was the best count on every dataset, and total nodes explored did not change from 2 to 10 processes.
-- The 7.94x OpenMP result at 4 threads is above the 4x a thread count of 4 would normally allow. It explored about 0.43x the sequential node count, so the gain comes from finding a good solution earlier, not from parallelism alone.
+- OpenMPI is slower than sequential on the 85, 100, 110 and 112 item sets, where it explores about 1.6x to 32x as many nodes as the sequential run (1.58x on 110 items up to 31.5x on 112 items). It is faster on the other three. Two processes was the best count on every dataset, and total nodes explored did not change from 2 to 10 processes.
+- The 7.94x OpenMP result at 4 threads is above the 4x a thread count of 4 would normally allow. It explored about 0.43x the sequential node count, so it did less search work than the sequential run.
 - The 140 item subset-sum instance is slower with OpenMP (0.77x) and explores about 3.9x the sequential nodes.
 - Causes beyond the node counts were not tested.
 
@@ -50,6 +50,14 @@ An earlier version of this README claimed speedups of 4794x and 7990x. Those wer
 - There is no LICENSE file in the repo.
 - `scripts/plot_benchmarks.py` makes plots from the CSVs; none are included here.
 - Layout: `data/`, `include/`, `src/{common,sequential,openmp,openmpi}/`, `scripts/`, `results/`. Build output goes to `out/` (gitignored).
+
+## Contributing
+
+See `CONTRIBUTING.md`. Please follow `CODE_OF_CONDUCT.md`, and report security issues as described in `SECURITY.md`.
+
+## License
+
+No license has been chosen yet (see Limits above), so no reuse rights are granted for now.
 
 ## Credits
 
