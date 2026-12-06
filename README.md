@@ -47,7 +47,6 @@ An earlier version of this README claimed speedups of 4794x and 7990x. Those wer
 
 - Largest instance is 140 items. Nothing larger was run.
 - No variance or error bars are reported.
-- There is no LICENSE file in the repo.
 - `scripts/plot_benchmarks.py` makes plots from the CSVs; none are included here.
 - Layout: `data/`, `include/`, `src/{common,sequential,openmp,openmpi}/`, `scripts/`, `results/`. Build output goes to `out/` (gitignored).
 
@@ -57,7 +56,7 @@ See `CONTRIBUTING.md`. Please follow `CODE_OF_CONDUCT.md`, and report security i
 
 ## License
 
-No license has been chosen yet (see Limits above), so no reuse rights are granted for now.
+Apache 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 ## Credits
 
